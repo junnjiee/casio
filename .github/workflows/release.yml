@@ -22,13 +22,13 @@ jobs:
             -project casio.xcodeproj \
             -target casio \
             -configuration Release \
-            -derivedDataPath build \
+            SYMROOT="$PWD/build" \
             CODE_SIGNING_ALLOWED=NO
 
       - name: Zip app
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          APP_PATH="build/Build/Products/Release/casio.app"
+          APP_PATH="build/Release/casio.app"
           ZIP_PATH="casio-${VERSION}.zip"
 
           test -d "$APP_PATH"
