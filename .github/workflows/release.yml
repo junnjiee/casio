@@ -1,0 +1,43 @@
+name: Release macOS app
+
+"on":
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build app
+        run: |
+          xcodebuild \
+            -project casio.xcodeproj \
+            -target casio \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Zip app
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          APP_PATH="build/Build/Products/Release/casio.app"
+          ZIP_PATH="casio-${VERSION}.zip"
+
+          test -d "$APP_PATH"
+          ditto -c -k --keepParent "$APP_PATH" "$ZIP_PATH"
+          shasum -a 256 "$ZIP_PATH" > "casio-${VERSION}.sha256"
+
+      - name: Create release and upload artifacts
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            casio-*.zip
+            casio-*.sha256
