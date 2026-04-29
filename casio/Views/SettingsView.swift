@@ -1,0 +1,207 @@
+import EventKit
+import SwiftUI
+import UserNotifications
+
+struct SettingsView: View {
+    @AppStorage(AppStorageKeys.pomodoroWorkMinutes) private var workMinutes: Double = 25
+    @AppStorage(AppStorageKeys.pomodoroRestMinutes) private var restMinutes: Double = 5
+    @AppStorage(AppStorageKeys.pomodoroCycles) private var cycles: Int = 4
+
+    @AppStorage(AppStorageKeys.selectedCalendarID) private var selectedCalendarID: String = ""
+
+    @Environment(\.openURL) private var openURL
+
+    @State private var calendarStatus: EKAuthorizationStatus = .notDetermined
+    @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
+    @State private var availableCalendars: [EKCalendar] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Settings")
+                .font(.headline)
+
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Pomodoro")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+
+                sliderRow(
+                    label: "Work",
+                    valueLabel: "\(Int(workMinutes)) min",
+                    value: $workMinutes,
+                    range: 1...120
+                )
+
+                sliderRow(
+                    label: "Rest",
+                    valueLabel: "\(Int(restMinutes)) min",
+                    value: $restMinutes,
+                    range: 1...60
+                )
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Intervals")
+                        Spacer()
+                        Text("\(cycles)")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                    .font(.subheadline)
+                    Slider(
+                        value: Binding(
+                            get: { Double(cycles) },
+                            set: { cycles = Int($0) }
+                        ),
+                        in: 1...10,
+                        step: 1
+                    )
+                }
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Permissions")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+
+                permissionRow(
+                    label: "Calendar",
+                    status: calendarPermissionState,
+                    onEnable: requestCalendarAccess,
+                    onOpenSettings: { openSettings("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") }
+                )
+
+                if calendarPermissionState == .enabled, !availableCalendars.isEmpty {
+                    HStack {
+                        Text("Save to")
+                            .font(.subheadline)
+                        Spacer()
+                        Picker("", selection: $selectedCalendarID) {
+                            Text("Default").tag("")
+                            ForEach(availableCalendars, id: \.calendarIdentifier) { cal in
+                                Text(cal.title).tag(cal.calendarIdentifier)
+                            }
+                        }
+                        .labelsHidden()
+                        .font(.subheadline)
+                        .frame(maxWidth: 130)
+                    }
+                }
+
+                permissionRow(
+                    label: "Notifications",
+                    status: notificationPermissionState,
+                    onEnable: requestNotificationAccess,
+                    onOpenSettings: { openSettings("x-apple.systempreferences:com.apple.preference.notifications") }
+                )
+            }
+        }
+        .padding(16)
+        .frame(width: 260)
+        .task { await loadStatuses() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await loadStatuses() }
+        }
+    }
+
+    // MARK: - Permission state
+
+    private enum PermissionState { case notDetermined, denied, enabled }
+
+    private var calendarPermissionState: PermissionState {
+        switch calendarStatus {
+        case .fullAccess: return .enabled
+        case .denied, .restricted, .writeOnly: return .denied
+        default: return .notDetermined
+        }
+    }
+
+    private var notificationPermissionState: PermissionState {
+        switch notificationStatus {
+        case .authorized, .provisional: return .enabled
+        case .denied: return .denied
+        default: return .notDetermined
+        }
+    }
+
+    // MARK: - Actions
+
+    private func loadStatuses() async {
+        calendarStatus = EKEventStore.authorizationStatus(for: .event)
+        notificationStatus = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        if calendarPermissionState == .enabled {
+            availableCalendars = await fetchWritableCalendars()
+        }
+    }
+
+    private func requestCalendarAccess() {
+        Task {
+            _ = await requestFullCalendarAccess()
+            calendarStatus = EKEventStore.authorizationStatus(for: .event)
+            availableCalendars = await fetchWritableCalendars()
+        }
+    }
+
+    private func requestNotificationAccess() {
+        Task {
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+            notificationStatus = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        }
+    }
+
+    private func openSettings(_ urlString: String) {
+        if let url = URL(string: urlString) {
+            openURL(url)
+        }
+    }
+
+    // MARK: - Subviews
+
+    private func permissionRow(
+        label: String,
+        status: PermissionState,
+        onEnable: @escaping () -> Void,
+        onOpenSettings: @escaping () -> Void
+    ) -> some View {
+        HStack {
+            Text(label)
+                .font(.subheadline)
+            Spacer()
+            switch status {
+            case .enabled:
+                Text("Enabled")
+                    .font(.caption)
+                    .foregroundStyle(.green)
+            case .denied:
+                Button("Enable", action: onOpenSettings)
+                    .font(.caption)
+                    .buttonStyle(.link)
+            case .notDetermined:
+                Button("Enable", action: onEnable)
+                    .font(.caption)
+                    .buttonStyle(.link)
+            }
+        }
+    }
+
+    private func sliderRow(
+        label: String,
+        valueLabel: String,
+        value: Binding<Double>,
+        range: ClosedRange<Double>
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(label)
+                Spacer()
+                Text(valueLabel)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            .font(.subheadline)
+            Slider(value: value, in: range, step: 1)
+        }
+    }
+}
