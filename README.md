@@ -7,7 +7,7 @@ A simple stopwatch and pomodoro timer for your Mac menubar. Saves your work sess
 ### Homebrew
 
 ```bash
-
+ brew install --cask junnjiee/tap/casio
 ```
 
 ## This is for you if you
