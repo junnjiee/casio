@@ -10,7 +10,7 @@ A simple stopwatch and pomodoro timer for your Mac menubar. Saves your work sess
  brew install --cask junnjiee/tap/casio
 ```
 
-> Note: I Currently do not own an Apple Developer account, so you have to go into Settings > Privacy and Security to let the app run on your device
+> Note: I currently do not own an Apple Developer account, so you have to go into Settings > Privacy & Security to let the app run on your device
 
 ## This is for you if you
 
