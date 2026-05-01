@@ -2,9 +2,11 @@ import SwiftUI
 
 struct ContentView: View {
     @ObservedObject var stopwatch: Stopwatch
+    @ObservedObject var countdown: Countdown
     @ObservedObject var pomodoro: Pomodoro
     @Binding var mode: AppMode
     @State private var stopwatchTitle = ""
+    @State private var countdownTitle = ""
     @State private var pomodoroTitle = ""
     @State private var showingSettings = false
     @AppStorage(AppStorageKeys.pomodoroWorkMinutes) private var workMinutes: Double = 25
@@ -14,6 +16,7 @@ struct ContentView: View {
     private var hideTopBar: Bool {
         switch mode {
         case .stopwatch: return stopwatch.state != .stopped
+        case .timer: return countdown.state != .stopped
         case .pomodoro: return isPomodoroActive
         }
     }
@@ -107,6 +110,8 @@ struct ContentView: View {
             switch mode {
             case .stopwatch:
                 StopWatchView(stopwatch: stopwatch, workTitle: $stopwatchTitle)
+            case .timer:
+                CountdownView(countdown: countdown, workTitle: $countdownTitle)
             case .pomodoro:
                 PomodoroView(pomodoro: pomodoro, workTitle: $pomodoroTitle)
             }
@@ -122,6 +127,7 @@ struct ContentView: View {
 
     ContentView(
         stopwatch: Stopwatch(),
+        countdown: Countdown(),
         pomodoro: Pomodoro(),
         mode: $mode
     )

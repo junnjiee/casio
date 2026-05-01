@@ -259,7 +259,7 @@ private struct EditableSliderRow: View {
             }
             .font(.subheadline)
 
-            Slider(value: $value, in: range, step: 1)
+            Slider(value: sliderValue, in: range, step: 1)
         }
         .onAppear {
             draftValue = formattedValue
@@ -293,6 +293,16 @@ private struct EditableSliderRow: View {
 
     private var formattedValue: String {
         "\(Int(value.rounded()))"
+    }
+
+    private var sliderValue: Binding<Double> {
+        Binding(
+            get: { value },
+            set: { newValue in
+                value = clamped(newValue)
+                draftValue = formattedValue
+            }
+        )
     }
 
     private func commitDraftValue() {

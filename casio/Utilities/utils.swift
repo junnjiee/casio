@@ -7,13 +7,14 @@ enum TimerState {
 }
 
 enum AppMode: String, CaseIterable, Identifiable {
-    case stopwatch, pomodoro
+    case stopwatch, timer, pomodoro
 
     var id: String { rawValue }
 
     var displayName: String {
         switch self {
         case .stopwatch: return "Stopwatch"
+        case .timer: return "Timer"
         case .pomodoro: return "Pomodoro"
         }
     }

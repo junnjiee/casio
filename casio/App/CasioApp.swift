@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct CasioApp: App {
     @StateObject private var stopwatch = Stopwatch()
+    @StateObject private var countdown = Countdown(runsStandaloneSideEffects: true)
     @StateObject private var pomodoro = Pomodoro()
     @State private var mode: AppMode = .stopwatch
 
@@ -14,6 +15,8 @@ struct CasioApp: App {
         switch mode {
         case .stopwatch:
             return formatTimeInterval(interval: stopwatch.currElapsed)
+        case .timer:
+            return formatTimeInterval(interval: countdown.currTimeLeft)
         case .pomodoro:
             if pomodoro.state == .running || pomodoro.state == .paused {
                 return
@@ -24,13 +27,15 @@ struct CasioApp: App {
     }
 
     private var shouldShowMenuBarIcon: Bool {
-        stopwatch.state == .stopped && pomodoro.state == .stopped
+        stopwatch.state == .stopped && countdown.state == .stopped && pomodoro.state == .stopped
     }
 
     private var shouldShowMenuBarTitle: Bool {
         switch mode {
         case .stopwatch:
             return stopwatch.state != .stopped
+        case .timer:
+            return countdown.state != .stopped
         case .pomodoro:
             return pomodoro.state != .stopped
         }
@@ -40,6 +45,7 @@ struct CasioApp: App {
         MenuBarExtra {
             ContentView(
                 stopwatch: stopwatch,
+                countdown: countdown,
                 pomodoro: pomodoro,
                 mode: $mode
             )
