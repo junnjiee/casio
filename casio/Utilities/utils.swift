@@ -32,6 +32,7 @@ enum AppStorageKeys {
     static let pomodoroFocusStartShortcutName = "pomodoroFocusStartShortcutName"
     static let pomodoroFocusEndShortcutName = "pomodoroFocusEndShortcutName"
     static let selectedCalendarID = "selectedCalendarID"
+    static let calendarAutoSaveEnabled = "calendarAutoSaveEnabled"
 }
 
 struct CompletedTimeBlock {

@@ -3,11 +3,19 @@ import SwiftUI
 struct StopWatchView: View {
     @ObservedObject var stopwatch: Stopwatch
     @Binding var workTitle: String
+    @AppStorage(AppStorageKeys.calendarAutoSaveEnabled) private var calendarAutoSaveEnabled = false
     @State private var calendarAuthorized = false
     @State private var isSaving = false
+    @State private var hasAttemptedAutoSave = false
 
     private var eventTitle: String {
         calendarEventTitle(from: workTitle, fallback: "Time Block")
+    }
+
+    private var shouldShowAutoSaveProgress: Bool {
+        calendarAutoSaveEnabled
+            && stopwatch.state == .completed
+            && (!hasAttemptedAutoSave || isSaving)
     }
 
     var body: some View {
@@ -54,32 +62,37 @@ struct StopWatchView: View {
                             .monospacedDigit()
                     }
 
-                    HStack(spacing: TimerStyle.compactControlsSpacing) {
-                        Button {
-                            stopwatch.discard()
-                        } label: {
-                            Label("Exit", systemImage: "door.left.hand.open")
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.regular)
-                        .tint(TimerStyle.discardButtonColor)
-
-                        Button {
-                            Task {
-                                isSaving = true
-                                _ = await stopwatch.save(title: eventTitle)
-                                calendarAuthorized = isCalendarAuthorized()
-                                isSaving = false
+                    if shouldShowAutoSaveProgress {
+                        ProgressView("Saving...")
+                            .font(.caption)
+                    } else {
+                        HStack(spacing: TimerStyle.compactControlsSpacing) {
+                            Button {
+                                stopwatch.discard()
+                            } label: {
+                                Label("Exit", systemImage: "door.left.hand.open")
                             }
-                        } label: {
-                            Label("Save", systemImage: "calendar.badge.plus")
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.regular)
+                            .tint(TimerStyle.discardButtonColor)
+
+                            Button {
+                                Task {
+                                    isSaving = true
+                                    _ = await stopwatch.save(title: eventTitle)
+                                    calendarAuthorized = isCalendarAuthorized()
+                                    isSaving = false
+                                }
+                            } label: {
+                                Label("Save", systemImage: "calendar.badge.plus")
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.regular)
+                            .tint(TimerStyle.playButtonColor)
+                            .disabled(!calendarAuthorized || isSaving)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.regular)
-                        .tint(TimerStyle.playButtonColor)
-                        .disabled(!calendarAuthorized || isSaving)
+                        .imageScale(.small)
                     }
-                    .imageScale(.small)
                 }
             case .running, .paused:
                 HStack(spacing: TimerStyle.compactControlsSpacing) {
@@ -121,6 +134,38 @@ struct StopWatchView: View {
         .controlSize(.regular)
         .onAppear {
             calendarAuthorized = isCalendarAuthorized()
+            autoSaveIfNeeded()
+        }
+        .onChange(of: stopwatch.state) { _, newState in
+            if newState != .completed {
+                hasAttemptedAutoSave = false
+                isSaving = false
+            }
+            autoSaveIfNeeded()
+        }
+    }
+
+    private func autoSaveIfNeeded() {
+        guard calendarAutoSaveEnabled,
+            stopwatch.state == .completed,
+            !isSaving,
+            !hasAttemptedAutoSave
+        else { return }
+
+        calendarAuthorized = isCalendarAuthorized()
+        guard calendarAuthorized else {
+            hasAttemptedAutoSave = true
+            return
+        }
+
+        isSaving = true
+        hasAttemptedAutoSave = true
+        Task {
+            let didSave = await stopwatch.save(title: eventTitle)
+            calendarAuthorized = isCalendarAuthorized()
+            if !didSave {
+                isSaving = false
+            }
         }
     }
 }
