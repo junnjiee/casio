@@ -8,6 +8,13 @@ final class Countdown: ObservableObject {
 
     private var tickTimer: Timer?
     private var startedAt: Date?
+    private var sessionStartDate: Date?
+    private var sessionEndDate: Date?
+    private let runsStandaloneSideEffects: Bool
+
+    init(runsStandaloneSideEffects: Bool = false) {
+        self.runsStandaloneSideEffects = runsStandaloneSideEffects
+    }
 
     var currTimeLeft: TimeInterval {
         guard let startedAt, state == .running else {
@@ -16,13 +23,26 @@ final class Countdown: ObservableObject {
         return max(0, storedTimeLeft - Date().timeIntervalSince(startedAt))
     }
 
+    var completedTimeBlock: CompletedTimeBlock? {
+        guard let sessionStartDate, let sessionEndDate else { return nil }
+        return CompletedTimeBlock(startDate: sessionStartDate, endDate: sessionEndDate)
+    }
+
     func getInput(hrs: Int, mins: Int, secs: Int) {
         storedTimeLeft = TimeInterval(hrs * 3600 + mins * 60 + secs)
     }
 
     func start() {
+        let isStartingNewSession = state == .stopped
         state = .running
         startedAt = Date()
+        if isStartingNewSession {
+            sessionStartDate = startedAt
+            sessionEndDate = nil
+            if runsStandaloneSideEffects {
+                FocusAutomation.workPhaseStarted()
+            }
+        }
         startTicker()
     }
 
@@ -34,14 +54,25 @@ final class Countdown: ObservableObject {
     }
 
     func stop() {
-        complete()
+        complete(didExpire: false)
     }
 
     func discard() {
         storedTimeLeft = 0
         state = .stopped
         startedAt = nil
+        sessionStartDate = nil
+        sessionEndDate = nil
         stopTicker()
+    }
+
+    func save(title: String) async -> Bool {
+        guard let sessionStartDate, let sessionEndDate else { return false }
+
+        let didSave = await saveEventWithNotification(title: title, startDate: sessionStartDate, endDate: sessionEndDate)
+        guard didSave else { return false }
+        discard()
+        return true
     }
 
     private func startTicker() {
@@ -51,7 +82,7 @@ final class Countdown: ObservableObject {
             [weak self] _ in
             guard let self else { return }
             if self.currTimeLeft <= 0 {
-                self.complete()
+                self.complete(didExpire: true)
             } else {
                 self.refreshTick = Date()
             }
@@ -66,9 +97,25 @@ final class Countdown: ObservableObject {
         tickTimer = nil
     }
 
-    private func complete() {
+    private func complete(didExpire: Bool) {
+        let endDate =
+            if didExpire, let startedAt {
+                startedAt.addingTimeInterval(storedTimeLeft)
+            } else {
+                Date()
+            }
         storedTimeLeft = 0
         startedAt = nil
+        sessionEndDate = endDate
+        if runsStandaloneSideEffects {
+            FocusAutomation.workPhaseEnded()
+        }
+        if runsStandaloneSideEffects && didExpire {
+            sendNotification(
+                title: "Timer complete",
+                body: "Time's up."
+            )
+        }
         stopTicker()
         state = .completed
     }

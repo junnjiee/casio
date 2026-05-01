@@ -120,7 +120,7 @@ final class Pomodoro: ObservableObject {
         if phase == .work {
             if currentCycle >= totalCycles {
                 FocusAutomation.workPhaseEnded()
-                sessionEndDate = Date()
+                sessionEndDate = countdown.completedTimeBlock?.endDate ?? Date()
                 state = .completed
                 sendNotification(
                     title: "Pomodoro complete",
