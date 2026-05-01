@@ -6,6 +6,7 @@ xcuserdata/
 *.moved-aside
 *.xcodeproj/xcshareddata/IDETemplateMacros.plist
 *.xcodeproj/project.xcworkspace/xcshareddata/WorkspaceSettings.xcsettings
+.module-cache-review
 
 # Swift Package Manager
 .build/

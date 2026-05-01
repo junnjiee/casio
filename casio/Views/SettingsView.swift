@@ -3,19 +3,28 @@ import SwiftUI
 import UserNotifications
 
 struct SettingsView: View {
-    @AppStorage(AppStorageKeys.pomodoroWorkMinutes) private var workMinutes: Double = 25
-    @AppStorage(AppStorageKeys.pomodoroRestMinutes) private var restMinutes: Double = 5
+    @AppStorage(AppStorageKeys.pomodoroWorkMinutes) private var workMinutes:
+        Double = 25
+    @AppStorage(AppStorageKeys.pomodoroRestMinutes) private var restMinutes:
+        Double = 5
     @AppStorage(AppStorageKeys.pomodoroCycles) private var cycles: Int = 4
-    @AppStorage(AppStorageKeys.pomodoroFocusAutomationEnabled) private var focusAutomationEnabled = false
-    @AppStorage(AppStorageKeys.pomodoroFocusStartShortcutName) private var focusStartShortcutName = ""
-    @AppStorage(AppStorageKeys.pomodoroFocusEndShortcutName) private var focusEndShortcutName = ""
+    @AppStorage(AppStorageKeys.pomodoroFocusAutomationEnabled) private
+        var focusAutomationEnabled = false
+    @AppStorage(AppStorageKeys.pomodoroFocusStartShortcutName) private
+        var focusStartShortcutName = ""
+    @AppStorage(AppStorageKeys.pomodoroFocusEndShortcutName) private
+        var focusEndShortcutName = ""
 
-    @AppStorage(AppStorageKeys.selectedCalendarID) private var selectedCalendarID: String = ""
+    @AppStorage(AppStorageKeys.selectedCalendarID) private
+        var selectedCalendarID: String = ""
+    @AppStorage(AppStorageKeys.calendarAutoSaveEnabled) private
+        var calendarAutoSaveEnabled = false
 
     @Environment(\.openURL) private var openURL
 
     @State private var calendarStatus: EKAuthorizationStatus = .notDetermined
-    @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
+    @State private var notificationStatus: UNAuthorizationStatus =
+        .notDetermined
     @State private var availableCalendars: [EKCalendar] = []
 
     var body: some View {
@@ -53,12 +62,17 @@ struct SettingsView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 12) {
-                Text("Focus")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                sectionLabel(
+                    "Focus",
+                    help:
+                        "Create shortcuts in the Shortcuts app using the Set Focus action. Casio runs them by name. To get notifications from Casio while Focus is on, allow Casio notifications in that Focus."
+                )
 
-                Toggle("Run Shortcuts with timers", isOn: $focusAutomationEnabled)
-                    .font(.subheadline)
+                Toggle(
+                    "Run Shortcuts with timers",
+                    isOn: $focusAutomationEnabled
+                )
+                .font(.subheadline)
 
                 if focusAutomationEnabled {
                     shortcutRow(
@@ -72,11 +86,6 @@ struct SettingsView: View {
                         placeholder: "Disable Focus",
                         text: $focusEndShortcutName
                     )
-
-                    Text("Create these shortcuts in the Shortcuts app using the Set Focus action. Casio runs them by name because macOS does not expose a public app API to directly toggle Focus modes. To hear break alerts while Focus is on, allow Casio notifications in that Focus.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -89,19 +98,30 @@ struct SettingsView: View {
 
                 permissionRow(
                     label: "Calendar",
+                    help:
+                        "Pomodoro saves the full session to Calendar instead of each individual work or rest block.",
                     status: calendarPermissionState,
                     onEnable: requestCalendarAccess,
-                    onOpenSettings: { openSettings("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") }
+                    onOpenSettings: {
+                        openSettings(
+                            "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars"
+                        )
+                    }
                 )
 
-                if calendarPermissionState == .enabled, !availableCalendars.isEmpty {
+                if calendarPermissionState == .enabled,
+                    !availableCalendars.isEmpty
+                {
                     HStack {
                         Text("Save to")
                             .font(.subheadline)
                         Spacer()
                         Picker("", selection: $selectedCalendarID) {
                             Text("Default").tag("")
-                            ForEach(availableCalendars, id: \.calendarIdentifier) { cal in
+                            ForEach(
+                                availableCalendars,
+                                id: \.calendarIdentifier
+                            ) { cal in
                                 Text(cal.title).tag(cal.calendarIdentifier)
                             }
                         }
@@ -111,18 +131,34 @@ struct SettingsView: View {
                     }
                 }
 
+                if calendarPermissionState == .enabled {
+                    Toggle(
+                        "Auto-save completed timers",
+                        isOn: $calendarAutoSaveEnabled
+                    )
+                    .font(.subheadline)
+                }
+
                 permissionRow(
                     label: "Notifications",
                     status: notificationPermissionState,
                     onEnable: requestNotificationAccess,
-                    onOpenSettings: { openSettings("x-apple.systempreferences:com.apple.preference.notifications") }
+                    onOpenSettings: {
+                        openSettings(
+                            "x-apple.systempreferences:com.apple.preference.notifications"
+                        )
+                    }
                 )
             }
         }
         .padding(16)
         .frame(width: 260)
         .task { await loadStatuses() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: NSApplication.didBecomeActiveNotification
+            )
+        ) { _ in
             Task { await loadStatuses() }
         }
     }
@@ -151,7 +187,8 @@ struct SettingsView: View {
 
     private func loadStatuses() async {
         calendarStatus = EKEventStore.authorizationStatus(for: .event)
-        notificationStatus = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        notificationStatus = await UNUserNotificationCenter.current()
+            .notificationSettings().authorizationStatus
         if calendarPermissionState == .enabled {
             availableCalendars = await fetchWritableCalendars()
         }
@@ -167,8 +204,10 @@ struct SettingsView: View {
 
     private func requestNotificationAccess() {
         Task {
-            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-            notificationStatus = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+            _ = try? await UNUserNotificationCenter.current()
+                .requestAuthorization(options: [.alert, .sound])
+            notificationStatus = await UNUserNotificationCenter.current()
+                .notificationSettings().authorizationStatus
         }
     }
 
@@ -182,13 +221,21 @@ struct SettingsView: View {
 
     private func permissionRow(
         label: String,
+        help: String? = nil,
         status: PermissionState,
         onEnable: @escaping () -> Void,
         onOpenSettings: @escaping () -> Void
     ) -> some View {
         HStack {
-            Text(label)
-                .font(.subheadline)
+            HStack(spacing: 4) {
+                Text(label)
+                    .font(.subheadline)
+
+                if let help {
+                    tooltipIcon(help)
+                }
+            }
+
             Spacer()
             switch status {
             case .enabled:
@@ -197,14 +244,28 @@ struct SettingsView: View {
                     .foregroundStyle(.green)
             case .denied:
                 Button("Enable", action: onOpenSettings)
-                    .font(.caption)
-                    .buttonStyle(.link)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
             case .notDetermined:
                 Button("Enable", action: onEnable)
-                    .font(.caption)
-                    .buttonStyle(.link)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
             }
         }
+    }
+
+    private func sectionLabel(_ title: String, help: String) -> some View {
+        HStack(spacing: 4) {
+            Text(title)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            tooltipIcon(help)
+        }
+    }
+
+    private func tooltipIcon(_ help: String) -> some View {
+        TooltipIcon(help: help)
     }
 
     private func shortcutRow(
@@ -220,6 +281,27 @@ struct SettingsView: View {
                 .textFieldStyle(.roundedBorder)
                 .font(.subheadline)
         }
+    }
+}
+
+private struct TooltipIcon: View {
+    let help: String
+    @State private var isPresented = false
+
+    var body: some View {
+        Image(systemName: "info.circle")
+            .font(.caption)
+            .foregroundStyle(.tertiary)
+            .contentShape(Rectangle())
+            .onHover { isPresented = $0 }
+            .popover(isPresented: $isPresented, arrowEdge: .top) {
+                Text(help)
+                    .font(.caption)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(10)
+                    .frame(width: 230, alignment: .leading)
+            }
     }
 }
 

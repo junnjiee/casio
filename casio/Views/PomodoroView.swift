@@ -6,12 +6,20 @@ struct PomodoroView: View {
     @AppStorage(AppStorageKeys.pomodoroWorkMinutes) private var workMinutes: Double = 25
     @AppStorage(AppStorageKeys.pomodoroRestMinutes) private var restMinutes: Double = 5
     @AppStorage(AppStorageKeys.pomodoroCycles) private var cycles: Int = 4
+    @AppStorage(AppStorageKeys.calendarAutoSaveEnabled) private var calendarAutoSaveEnabled = false
     @State private var calendarAuthorized = false
     @State private var notificationsAuthorized = true
     @State private var isSaving = false
+    @State private var hasAttemptedAutoSave = false
 
     private var eventTitle: String {
         calendarEventTitle(from: workTitle, fallback: "Pomodoro")
+    }
+
+    private var shouldShowAutoSaveProgress: Bool {
+        calendarAutoSaveEnabled
+            && pomodoro.state == .completed
+            && (!hasAttemptedAutoSave || isSaving)
     }
 
     var body: some View {
@@ -63,32 +71,37 @@ struct PomodoroView: View {
                             .monospacedDigit()
                     }
 
-                    HStack(spacing: TimerStyle.compactControlsSpacing) {
-                        Button {
-                            pomodoro.discard()
-                        } label: {
-                            Label("Exit", systemImage: "door.left.hand.open")
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.regular)
-                        .tint(TimerStyle.discardButtonColor)
-
-                        Button {
-                            Task {
-                                isSaving = true
-                                _ = await pomodoro.save(title: eventTitle)
-                                calendarAuthorized = isCalendarAuthorized()
-                                isSaving = false
+                    if shouldShowAutoSaveProgress {
+                        ProgressView("Saving...")
+                            .font(.caption)
+                    } else {
+                        HStack(spacing: TimerStyle.compactControlsSpacing) {
+                            Button {
+                                pomodoro.discard()
+                            } label: {
+                                Label("Exit", systemImage: "door.left.hand.open")
                             }
-                        } label: {
-                            Label("Save", systemImage: "calendar.badge.plus")
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.regular)
+                            .tint(TimerStyle.discardButtonColor)
+
+                            Button {
+                                Task {
+                                    isSaving = true
+                                    _ = await pomodoro.save(title: eventTitle)
+                                    calendarAuthorized = isCalendarAuthorized()
+                                    isSaving = false
+                                }
+                            } label: {
+                                Label("Save", systemImage: "calendar.badge.plus")
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.regular)
+                            .tint(TimerStyle.playButtonColor)
+                            .disabled(!calendarAuthorized || isSaving)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.regular)
-                        .tint(TimerStyle.playButtonColor)
-                        .disabled(!calendarAuthorized || isSaving)
+                        .imageScale(.small)
                     }
-                    .imageScale(.small)
                 }
             case .running, .paused:
                 HStack(spacing: TimerStyle.compactControlsSpacing) {
@@ -139,6 +152,38 @@ struct PomodoroView: View {
         .task {
             calendarAuthorized = isCalendarAuthorized()
             notificationsAuthorized = await isNotificationsAuthorized()
+            autoSaveIfNeeded()
+        }
+        .onChange(of: pomodoro.state) { _, newState in
+            if newState != .completed {
+                hasAttemptedAutoSave = false
+                isSaving = false
+            }
+            autoSaveIfNeeded()
+        }
+    }
+
+    private func autoSaveIfNeeded() {
+        guard calendarAutoSaveEnabled,
+            pomodoro.state == .completed,
+            !isSaving,
+            !hasAttemptedAutoSave
+        else { return }
+
+        calendarAuthorized = isCalendarAuthorized()
+        guard calendarAuthorized else {
+            hasAttemptedAutoSave = true
+            return
+        }
+
+        isSaving = true
+        hasAttemptedAutoSave = true
+        Task {
+            let didSave = await pomodoro.save(title: eventTitle)
+            calendarAuthorized = isCalendarAuthorized()
+            if !didSave {
+                isSaving = false
+            }
         }
     }
 }
