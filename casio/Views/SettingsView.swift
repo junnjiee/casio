@@ -28,38 +28,26 @@ struct SettingsView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
 
-                sliderRow(
-                    label: "Work",
-                    valueLabel: "\(Int(workMinutes)) min",
+                EditableSliderRow(
+                    label: "Work (mins)",
                     value: $workMinutes,
                     range: 1...120
                 )
 
-                sliderRow(
-                    label: "Rest",
-                    valueLabel: "\(Int(restMinutes)) min",
+                EditableSliderRow(
+                    label: "Rest (mins)",
                     value: $restMinutes,
                     range: 1...60
                 )
 
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Intervals")
-                        Spacer()
-                        Text("\(cycles)")
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
-                    .font(.subheadline)
-                    Slider(
-                        value: Binding(
-                            get: { Double(cycles) },
-                            set: { cycles = Int($0) }
-                        ),
-                        in: 1...10,
-                        step: 1
-                    )
-                }
+                EditableSliderRow(
+                    label: "Intervals",
+                    value: Binding(
+                        get: { Double(cycles) },
+                        set: { cycles = Int($0) }
+                    ),
+                    range: 1...10
+                )
             }
 
             Divider()
@@ -219,25 +207,6 @@ struct SettingsView: View {
         }
     }
 
-    private func sliderRow(
-        label: String,
-        valueLabel: String,
-        value: Binding<Double>,
-        range: ClosedRange<Double>
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(label)
-                Spacer()
-                Text(valueLabel)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            .font(.subheadline)
-            Slider(value: value, in: range, step: 1)
-        }
-    }
-
     private func shortcutRow(
         label: String,
         placeholder: String,
@@ -251,5 +220,91 @@ struct SettingsView: View {
                 .textFieldStyle(.roundedBorder)
                 .font(.subheadline)
         }
+    }
+}
+
+private struct EditableSliderRow: View {
+    let label: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+
+    @FocusState private var isFocused: Bool
+    @State private var draftValue = ""
+
+    init(
+        label: String,
+        value: Binding<Double>,
+        range: ClosedRange<Double>
+    ) {
+        self.label = label
+        self._value = value
+        self.range = range
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(label)
+                Spacer()
+                HStack(spacing: 4) {
+                    TextField("", text: $draftValue)
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.trailing)
+                        .monospacedDigit()
+                        .frame(width: 48)
+                        .focused($isFocused)
+                        .onSubmit(commitDraftValue)
+                }
+                .foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+
+            Slider(value: $value, in: range, step: 1)
+        }
+        .onAppear {
+            draftValue = formattedValue
+        }
+        .onChange(of: value) { _, _ in
+            if !isFocused {
+                draftValue = formattedValue
+            }
+        }
+        .onChange(of: isFocused) { _, focused in
+            if focused {
+                draftValue = formattedValue
+            } else {
+                commitDraftValue()
+            }
+        }
+        .onChange(of: draftValue) { oldValue, newValue in
+            guard isFocused else { return }
+            let digits = newValue.filter(\.isNumber)
+            if digits != newValue {
+                draftValue = digits
+                return
+            }
+            guard let typedValue = Double(digits) else { return }
+            value = clamped(typedValue)
+            if value != typedValue {
+                draftValue = formattedValue
+            }
+        }
+    }
+
+    private var formattedValue: String {
+        "\(Int(value.rounded()))"
+    }
+
+    private func commitDraftValue() {
+        guard let typedValue = Double(draftValue) else {
+            draftValue = formattedValue
+            return
+        }
+        value = clamped(typedValue)
+        draftValue = formattedValue
+    }
+
+    private func clamped(_ value: Double) -> Double {
+        min(range.upperBound, max(range.lowerBound, value.rounded()))
     }
 }
