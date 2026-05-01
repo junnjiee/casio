@@ -19,7 +19,7 @@ enum FocusAutomation {
         guard !shortcutName.isEmpty else { return }
 
         Task.detached(priority: .utility) {
-            runShortcut(named: shortcutName)
+            await runShortcut(named: shortcutName)
         }
     }
 
