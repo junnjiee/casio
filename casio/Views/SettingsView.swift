@@ -19,6 +19,7 @@ struct SettingsView: View {
         var selectedCalendarID: String = ""
     @AppStorage(AppStorageKeys.calendarAutoSaveEnabled) private
         var calendarAutoSaveEnabled = false
+    @AppStorage(AppStorageKeys.showDockIcon) private var showDockIcon = false
 
     @Environment(\.openURL) private var openURL
 
@@ -87,6 +88,17 @@ struct SettingsView: View {
                         text: $focusEndShortcutName
                     )
                 }
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 12) {
+                Text("General")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+
+                Toggle("Show app icon in Dock", isOn: $showDockIcon)
+                    .font(.subheadline)
             }
 
             Divider()

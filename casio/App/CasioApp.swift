@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 @main
@@ -6,6 +7,7 @@ struct CasioApp: App {
     @StateObject private var countdown = Countdown(runsStandaloneSideEffects: true)
     @StateObject private var pomodoro = Pomodoro()
     @State private var mode: AppMode = .stopwatch
+    @AppStorage(AppStorageKeys.showDockIcon) private var showDockIcon = false
 
     init() {
         requestNotificationPermission()
@@ -50,6 +52,31 @@ struct CasioApp: App {
                 mode: $mode
             )
         } label: {
+            MenuBarLabel(
+                shouldShowMenuBarIcon: shouldShowMenuBarIcon,
+                shouldShowMenuBarTitle: shouldShowMenuBarTitle,
+                menuBarTitle: menuBarTitle,
+                showDockIcon: showDockIcon
+            )
+        }
+        .menuBarExtraStyle(.window)
+    }
+
+    static func applyActivationPolicy(showDockIcon: Bool) {
+        NSApplication.shared.setActivationPolicy(
+            showDockIcon ? .regular : .accessory
+        )
+    }
+}
+
+private struct MenuBarLabel: View {
+    let shouldShowMenuBarIcon: Bool
+    let shouldShowMenuBarTitle: Bool
+    let menuBarTitle: String
+    let showDockIcon: Bool
+
+    var body: some View {
+        Group {
             if shouldShowMenuBarIcon {
                 Image(systemName: "clock")
             } else if shouldShowMenuBarTitle {
@@ -57,6 +84,11 @@ struct CasioApp: App {
                     .monospacedDigit()
             }
         }
-        .menuBarExtraStyle(.window)
+        .onAppear {
+            CasioApp.applyActivationPolicy(showDockIcon: showDockIcon)
+        }
+        .onChange(of: showDockIcon) { _, newValue in
+            CasioApp.applyActivationPolicy(showDockIcon: newValue)
+        }
     }
 }
