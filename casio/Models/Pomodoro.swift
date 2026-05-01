@@ -76,6 +76,7 @@ final class Pomodoro: ObservableObject {
 
     func stop() {
         sessionEndDate = Date()
+        FocusAutomation.workPhaseEnded()
         countdown.discard()
         state = .completed
     }
@@ -99,6 +100,10 @@ final class Pomodoro: ObservableObject {
     }
 
     private func startCurrentPhase() {
+        if phase == .work {
+            FocusAutomation.workPhaseStarted()
+        }
+
         let duration = phase == .work ? workDuration : restDuration
         let total = Int(duration.rounded())
         countdown.getInput(
@@ -114,6 +119,7 @@ final class Pomodoro: ObservableObject {
 
         if phase == .work {
             if currentCycle >= totalCycles {
+                FocusAutomation.workPhaseEnded()
                 sessionEndDate = Date()
                 state = .completed
                 sendNotification(
