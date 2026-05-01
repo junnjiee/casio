@@ -6,6 +6,9 @@ struct SettingsView: View {
     @AppStorage(AppStorageKeys.pomodoroWorkMinutes) private var workMinutes: Double = 25
     @AppStorage(AppStorageKeys.pomodoroRestMinutes) private var restMinutes: Double = 5
     @AppStorage(AppStorageKeys.pomodoroCycles) private var cycles: Int = 4
+    @AppStorage(AppStorageKeys.pomodoroFocusAutomationEnabled) private var focusAutomationEnabled = false
+    @AppStorage(AppStorageKeys.pomodoroFocusStartShortcutName) private var focusStartShortcutName = ""
+    @AppStorage(AppStorageKeys.pomodoroFocusEndShortcutName) private var focusEndShortcutName = ""
 
     @AppStorage(AppStorageKeys.selectedCalendarID) private var selectedCalendarID: String = ""
 
@@ -56,6 +59,36 @@ struct SettingsView: View {
                         in: 1...10,
                         step: 1
                     )
+                }
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Focus")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+
+                Toggle("Run Shortcuts with timers", isOn: $focusAutomationEnabled)
+                    .font(.subheadline)
+
+                if focusAutomationEnabled {
+                    shortcutRow(
+                        label: "Timer starts",
+                        placeholder: "Enable Work Focus",
+                        text: $focusStartShortcutName
+                    )
+
+                    shortcutRow(
+                        label: "Timer stops",
+                        placeholder: "Disable Focus",
+                        text: $focusEndShortcutName
+                    )
+
+                    Text("Create these shortcuts in the Shortcuts app using the Set Focus action. Casio runs them by name because macOS does not expose a public app API to directly toggle Focus modes. To hear break alerts while Focus is on, allow Casio notifications in that Focus.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -202,6 +235,21 @@ struct SettingsView: View {
             }
             .font(.subheadline)
             Slider(value: value, in: range, step: 1)
+        }
+    }
+
+    private func shortcutRow(
+        label: String,
+        placeholder: String,
+        text: Binding<String>
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            TextField(placeholder, text: text)
+                .textFieldStyle(.roundedBorder)
+                .font(.subheadline)
         }
     }
 }

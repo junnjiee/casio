@@ -24,10 +24,14 @@ final class Stopwatch: ObservableObject {
     }
 
     func start() {
+        let isStartingNewSession = state == .stopped
         state = .running
         tickAnchor = Date()
         if startDate == nil {
             startDate = tickAnchor
+        }
+        if isStartingNewSession {
+            FocusAutomation.workPhaseStarted()
         }
         startTicker()
     }
@@ -44,6 +48,7 @@ final class Stopwatch: ObservableObject {
         state = .completed
         tickAnchor = nil
         endDate = Date()
+        FocusAutomation.workPhaseEnded()
         stopTicker()
     }
 

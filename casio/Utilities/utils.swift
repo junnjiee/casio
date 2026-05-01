@@ -27,6 +27,9 @@ enum AppStorageKeys {
     static let pomodoroWorkMinutes = "pomodoroWorkMinutes"
     static let pomodoroRestMinutes = "pomodoroRestMinutes"
     static let pomodoroCycles = "pomodoroCycles"
+    static let pomodoroFocusAutomationEnabled = "pomodoroFocusAutomationEnabled"
+    static let pomodoroFocusStartShortcutName = "pomodoroFocusStartShortcutName"
+    static let pomodoroFocusEndShortcutName = "pomodoroFocusEndShortcutName"
     static let selectedCalendarID = "selectedCalendarID"
 }
 
